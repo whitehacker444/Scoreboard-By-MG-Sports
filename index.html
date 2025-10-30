@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket Live Scoreboard — English UI</title>
+<style>
+  :root{--bg:rgba(0,0,0,0.6);--accent:#ffd166;--text:#ffffff}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans',sans-serif;background:transparent}
+  .container{padding:16px;max-width:900px;margin:0 auto}
+  header{display:flex;gap:12px;align-items:center}
+  h1{font-size:20px;margin:0;color:var(--text)}
+  .card{background:var(--bg);padding:12px;border-radius:10px;color:var(--text);margin-top:12px}
+  label{display:block;margin-top:8px;font-size:13px}
+  input[type=text],select{width:100%;padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.08);background:transparent;color:var(--text)}
+  .row{display:flex;gap:8px}
+  .col{flex:1}
+  button{padding:8px 12px;border-radius:8px;border:0;background:var(--accent);cursor:pointer}
+  .big{font-size:48px;font-weight:700}
+  .small{font-size:18px}
+  /* Overlay view styles */
+  .overlay-body{display:flex;justify-content:space-between;align-items:center;padding:8px;width:100%;box-sizing:border-box}
+  .team-block{min-width:180px}
+  .team-name{font-size:24px;font-weight:700}
+  .score{font-size:44px;font-weight:800}
+  .details{font-size:14px}
+  .batters{display:flex;flex-direction:column;gap:6px}
+  .batter{display:flex;justify-content:space-between}
+  .bowler{font-size:16px}
+  /* Make background transparent for overlay mode when embedded */
+  .transparent-bg{background:transparent}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Controller UI -->
+  <div id="controller" class="container" style="display:none">
+    <header><h1>Cricket Live Scoreboard — Controller</h1></header>
+
+    <div class="card">
+      <div class="row">
+        <div class="col">
+          <label>Home Team</label>
+          <input id="teamA" type="text" placeholder="Team A name" value="Team A">
+        </div>
+        <div class="col">
+          <label>Away Team</label>
+          <input id="teamB" type="text" placeholder="Team B name" value="Team B">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Current Inning</label>
+          <select id="inning">
+            <option value="1">1st Innings</option>
+            <option value="2">2nd Innings</option>
+          </select>
+        </div>
+        <div class="col">
+          <label>Overs per inning (optional)</label>
+          <input id="maxOvers" type="text" placeholder="e.g. 20" value="20">
+        </div>
+      </div>
+
+      <hr style="opacity:0.1" />
+
+      <div class="row">
+        <div class="col">
+          <label>Score (runs/wkts)</label>
+          <input id="score" type="text" placeholder="e.g. 120/3" value="0/0">
+        </div>
+        <div class="col">
+          <label>Overs (e.g. 15.3)</label>
+          <input id="overs" type="text" placeholder="0.0" value="0.0">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Striker (Batter 1)</label>
+          <input id="bat1" type="text" placeholder="Name" value="Batter 1">
+        </div>
+        <div class="col">
+          <label>Non-striker (Batter 2)</label>
+          <input id="bat2" type="text" placeholder="Name" value="Batter 2">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Batter1 Runs (e.g. 34(28))</label>
+          <input id="bat1stat" type="text" value="0(0)">
+        </div>
+        <div class="col">
+          <label>Batter2 Runs</label>
+          <input id="bat2stat" type="text" value="0(0)">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Current Bowler</label>
+          <input id="bowler" type="text" value="Bowler 1">
+        </div>
+        <div class="col">
+          <label>Bowler Stat (e.g. 4-0-24-1)</label>
+          <input id="bowlerstat" type="text" value="0-0-0-0">
+        </div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="saveMatch">Save & Update Live</button>
+        <button id="ballDot">Dot</button>
+        <button id="ball1">1</button>
+        <button id="ball2">2</button>
+        <button id="ball3">3</button>
+        <button id="ball4">4</button>
+        <button id="ball6">6</button>
+        <button id="wkt">Wicket</button>
+        <button id="undo">Undo last ball</button>
+      </div>
+
+      <p style="opacity:0.8;margin-top:10px;font-size:13px">Overlay URL: <span id="overlayURL" style="word-break:break-all"></span></p>
+    </div>
+
+    <div style="margin-top:12px;color:var(--text);font-size:13px">Tip: Open the overlay URL on the streaming device (CameraFi / OBS) with ?mode=overlay for transparent overlay.</div>
+  </div>
+
+  <!-- Overlay UI -->
+  <div id="overlay" style="display:none">
+    <div class="overlay-body transparent-bg" id="ovWrap">
+      <div class="team-block">
+        <div class="team-name" id="ovTeam">Team A</div>
+        <div class="score" id="ovScore">0/0</div>
+        <div class="details" id="ovOvers">0.0 ov</div>
+      </div>
+
+      <div style="flex:1;text-align:center">
+        <div class="batters">
+          <div class="batter"><div id="ovBat1">Batter 1</div><div id="ovBat1stat">0(0)</div></div>
+          <div class="batter"><div id="ovBat2">Batter 2</div><div id="ovBat2stat">0(0)</div></div>
+        </div>
+      </div>
+
+      <div style="min-width:180px;text-align:right">
+        <div class="bowler" id="ovBowler">Bowler 1</div>
+        <div class="details" id="ovBowlerStat">0-0-0-0</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<!-- Paste your firebaseConfig object between the script tags below -->
+<script id="firebase-config">
+// Example (replace with your project's config):
+// const firebaseConfig = {
+//   apiKey: "YOUR_API_KEY",
+//   authDomain: "your-project.firebaseapp.com",
+//   databaseURL: "https://your-project-default-rtdb.firebaseio.com",
+//   projectId: "your-project-id",
+//   storageBucket: "your-project.appspot.com",
+//   messagingSenderId: "...",
+//   appId: "..."
+// };
+</script>
+
+<script>
+(function(){
+  // parse mode from URL
+  const params = new URLSearchParams(location.search);
+  const mode = params.get('mode') || 'controller';
+  const overlayMode = (mode === 'overlay');
+
+  const controllerEl = document.getElementById('controller');
+  const overlayEl = document.getElementById('overlay');
+  if(overlayMode){ controllerEl.style.display='none'; overlayEl.style.display='block'; document.body.style.background='transparent'; }
+  else { controllerEl.style.display='block'; overlayEl.style.display='none'; document.body.style.background='transparent'; }
+
+  // Init Firebase
+  try{
+    if(typeof firebaseConfig === 'undefined'){
+      // Try to read from the config script tag if user pasted it as JSON
+      const raw = document.getElementById('firebase-config').innerText;
+      if(raw && raw.includes('apiKey')){
+        // Evaluate the config by extracting object - simple approach
+        eval(raw);
+      }
+    }
+    firebase.initializeApp(firebaseConfig);
+    var db = firebase.database();
+  }catch(e){
+    console.warn('Firebase not configured. See top comments to add firebaseConfig.');
+    // show message if controller mode
+    if(!overlayMode){
+      document.getElementById('overlayURL').innerText = 'Add firebaseConfig in the file and host it.\nThen get the URL with ?mode=overlay';
+    }
+    return;
+  }
+
+  // DB root path
+  const rootPath = 'live_scoreboard/default';
+
+  // utilities
+  function writeState(state){ db.ref(rootPath).set(state); }
+  function readState(cb){ db.ref(rootPath).once('value').then(snap=>cb(snap.val())); }
+
+  // initial default state
+  const defaultState = {
+    teamA: 'Team A', teamB: 'Team B', inning: 1, maxOvers: 20,
+    score: '0/0', overs: '0.0', bat1: 'Batter 1', bat2: 'Batter 2', bat1stat:'0(0)', bat2stat:'0(0)',
+    bowler:'Bowler 1', bowlerstat:'0-0-0-0', history: []
+  };
+
+  // if controller mode
+  if(!overlayMode){
+    // populate inputs
+    const inputs = ['teamA','teamB','inning','maxOvers','score','overs','bat1','bat2','bat1stat','bat2stat','bowler','bowlerstat'];
+    inputs.forEach(id=>{ const el=document.getElementById(id); if(el){ el.addEventListener('input', ()=>{
+      // no realtime update on typing; use Save button
+    }); }});
+
+    document.getElementById('saveMatch').addEventListener('click', ()=>{
+      const s = {};
+      inputs.forEach(id=> s[id]=document.getElementById(id).value);
+      // keep history
+      readState(old=>{
+        const base = old || defaultState;
+        const state = Object.assign({}, base, s);
+        writeState(state);
+        alert('Updated live state');
+      });
+    });
+
+    // ball update buttons
+    function pushBall(run, isWicket){
+      readState(old=>{
+        const state = old || defaultState;
+        const hist = state.history || [];
+        // compute overs + score updates simply (caller gives run/wkt)
+        // parse score
+        let [runsStr,wktsStr] = (state.score||'0/0').split('/'); 
+        let runs = parseInt(runsStr)||0; let wkts = parseInt(wktsStr)||0;
+        runs += (run||0);
+        if(isWicket) wkts += 1;
+        // overs: increment ball count
+        let [oversInt, ballsDec] = (state.overs||'0.0').split('.'); 
+        oversInt = parseInt(oversInt)||0; ballsDec = parseInt(ballsDec)||0;
+        ballsDec +=1;
+        if(ballsDec>=6){ oversInt +=1; ballsDec = 0; }
+        const newOvers = oversInt + '.' + ballsDec;
+        // push to history
+        hist.push({time:Date.now(), run:run||0, wkt: !!isWicket});
+        const newState = Object.assign({}, state, {score: runs + '/' + wkts, overs: newOvers, history: hist});
+        writeState(newState);
+      });
+    }
+
+    document.getElementById('ballDot').addEventListener('click', ()=>pushBall(0,false));
+    document.getElementById('ball1').addEventListener('click', ()=>pushBall(1,false));
+    document.getElementById('ball2').addEventListener('click', ()=>pushBall(2,false));
+    document.getElementById('ball3').addEventListener('click', ()=>pushBall(3,false));
+    document.getElementById('ball4').addEventListener('click', ()=>pushBall(4,false));
+    document.getElementById('ball6').addEventListener('click', ()=>pushBall(6,false));
+    document.getElementById('wkt').addEventListener('click', ()=>pushBall(0,true));
+    document.getElementById('undo').addEventListener('click', ()=>{
+      readState(old=>{
+        if(!old || !old.history || old.history.length===0){ alert('No history'); return; }
+        const hist = old.history.slice(); const last = hist.pop();
+        // reverse last
+        let [runsStr,wktsStr] = (old.score||'0/0').split('/');
+        let runs = parseInt(runsStr)||0; let wkts = parseInt(wktsStr)||0;
+        runs -= (last.run||0); if(last.wkt) wkts -=1;
+        // revert overs
+        let [oversInt, ballsDec] = (old.overs||'0.0').split('.'); oversInt = parseInt(oversInt)||0; ballsDec = parseInt(ballsDec)||0;
+        if(ballsDec===0){ oversInt = Math.max(0, oversInt-1); ballsDec = 5; } else { ballsDec = Math.max(0, ballsDec-1); }
+        const newOvers = oversInt + '.' + ballsDec;
+        const newState = Object.assign({}, old, {score: runs + '/' + wkts, overs: newOvers, history: hist});
+        writeState(newState);
+      });
+    });
+
+    // show overlay url
+    const url = location.href.split('?')[0];
+    const overlayURL = url + '?mode=overlay';
+    document.getElementById('overlayURL').innerText = overlayURL;
+
+  }
+
+  // subscribe to DB updates to refresh overlay view
+  db.ref(rootPath).on('value', snap=>{
+    const state = snap.val() || defaultState;
+    // update overlay DOM
+    document.getElementById('ovTeam').innerText = state.teamA || 'Team A';
+    document.getElementById('ovScore').innerText = state.score || '0/0';
+    document.getElementById('ovOvers').innerText = (state.overs||'0.0') + ' ov';
+    document.getElementById('ovBat1').innerText = state.bat1 || '';
+    document.getElementById('ovBat2').innerText = state.bat2 || '';
+    document.getElementById('ovBat1stat').innerText = state.bat1stat || '';
+    document.getElementById('ovBat2stat').innerText = state.bat2stat || '';
+    document.getElementById('ovBowler').innerText = state.bowler || '';
+    document.getElementById('ovBowlerStat').innerText = state.bowlerstat || '';
+
+    // also update controller inputs if present
+    const inputs = ['teamA','teamB','inning','maxOvers','score','overs','bat1','bat2','bat1stat','bat2stat','bowler','bowlerstat'];
+    inputs.forEach(id=>{ const el=document.getElementById(id); if(el && state[id]!==undefined) el.value = state[id]; });
+  });
+
+})();
+</script>
+
+</body>
+</html>
